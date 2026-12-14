@@ -1,0 +1,7 @@
+# Only Kyros release files for the cloud update: Kyros-X.Y.Z.kyros and kyros.json.
+# Everything else (firmware-signed.bin, any *.bin, keys) must never get here.
+*
+!.gitignore
+!README.md
+!kyros.json
+!Kyros-*.kyros
