@@ -1,0 +1,60 @@
+# Випуск для онлайн-оновлення. Після push у main нового kyros.json GitHub сам створює випуск vX.Y.Z з двома
+# файлами (Kyros-X.Y.Z.kyros і kyros.json) і робить його останнім (Latest): прилад читає
+# https://github.com/Churilov-stack/Kyros/releases/latest/download/kyros.json
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [kyros.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check files
+        id: m
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          dev=$(jq -r .device kyros.json); ver=$(jq -r .version kyros.json); file=$(jq -r .file kyros.json)
+          size=$(jq -r .size kyros.json); sha=$(jq -r .sha256 kyros.json)
+          [[ "$dev" == "Kyros" ]] || fail "device=$dev, expected Kyros"
+          [[ "$ver" =~ ^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$ ]] || fail "version $ver is not a release X.Y.Z"
+          [[ "$file" == "Kyros-$ver.kyros" ]] || fail "file $file, expected Kyros-$ver.kyros"
+          [[ -f "$file" ]] || fail "no $file in the commit"
+          [[ "$(stat -c %s "$file")" == "$size" ]] || fail "$file size differs from kyros.json"
+          [[ "$(sha256sum "$file" | cut -d' ' -f1)" == "$sha" ]] || fail "$file SHA-256 differs from kyros.json"
+          [[ "$(head -c1 "$file" | od -An -tx1 | tr -d ' \n')" != "e9" ]] || fail "$file is a plain firmware image"
+          for f in *; do
+            [[ "$f" == "$file" || "$f" == kyros.json || "$f" == README.md ]] || fail "unexpected file $f"
+          done
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.m.outputs.ver }}
+          FILE: ${{ steps.m.outputs.file }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          if gh release view "v$VER" > /dev/null 2>&1; then fail "release v$VER already exists"; fi
+          last=$(gh release view --json tagName -q .tagName 2> /dev/null || true)
+          if [[ -n "$last" ]]; then
+            top=$(printf '%s\n%s\n' "${last#v}" "$VER" | sort -V | tail -n1)
+            [[ "$top" == "$VER" && "${last#v}" != "$VER" ]] || fail "v$VER is not newer than the latest $last"
+          fi
+          gh release create "v$VER" "$FILE" kyros.json --target "$GITHUB_SHA" --latest \
+            --title "Kyros $VER" --notes "Kyros $VER"

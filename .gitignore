@@ -5,3 +5,6 @@
 !README.md
 !kyros.json
 !Kyros-*.kyros
+!.github/
+!.github/workflows/
+!.github/workflows/release.yml
