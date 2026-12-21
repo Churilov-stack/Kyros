@@ -1,0 +1,65 @@
+# Бета для онлайн-оновлення (гілка beta). Після push у beta нового kyros.json GitHub сам створює передвипуск
+# (pre-release) beta-latest заново з двома файлами (Kyros-X.Y.Z-beta.kyros і kyros.json). Останнім випуском
+# (Latest) він не стає — стабільний канал його не бачить. Прилад читає
+# https://github.com/Churilov-stack/Kyros/releases/download/beta-latest/kyros.json
+name: Beta
+
+on:
+  push:
+    branches: [beta]
+    paths: [kyros.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check files
+        id: m
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          # Первый push ветки (README.md и этот файл) — беты ещё нет: выпуск не трогать.
+          if [[ ! -f kyros.json ]]; then echo "::notice::no kyros.json yet, nothing to publish"; exit 0; fi
+          dev=$(jq -r .device kyros.json); ver=$(jq -r .version kyros.json); file=$(jq -r .file kyros.json)
+          size=$(jq -r .size kyros.json); sha=$(jq -r .sha256 kyros.json); commit=$(jq -r '.commit // "-"' kyros.json)
+          [[ "$dev" == "Kyros" ]] || fail "device=$dev, expected Kyros"
+          [[ "$ver" =~ ^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}-beta$ ]] || fail "version $ver is not X.Y.Z-beta"
+          # commit (необов'язковий) — як Manifest::commit[16] приладу: інакше прилад відкине весь опис.
+          [[ "$commit" == "-" || "$commit" =~ ^[0-9a-f]{4,14}\+?$ ]] || fail "commit $commit is not a short git hash"
+          [[ "$file" == "Kyros-$ver.kyros" ]] || fail "file $file, expected Kyros-$ver.kyros"
+          [[ -f "$file" ]] || fail "no $file in the commit"
+          [[ "$(stat -c %s "$file")" == "$size" ]] || fail "$file size differs from kyros.json"
+          [[ "$(sha256sum "$file" | cut -d' ' -f1)" == "$sha" ]] || fail "$file SHA-256 differs from kyros.json"
+          [[ "$(head -c1 "$file" | od -An -tx1 | tr -d ' \n')" != "e9" ]] || fail "$file is a plain firmware image"
+          for f in *; do
+            [[ "$f" == "$file" || "$f" == kyros.json || "$f" == README.md ]] || fail "unexpected file $f"
+          done
+          echo "go=1" >> "$GITHUB_OUTPUT"
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Publish beta
+        if: steps.m.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.m.outputs.ver }}
+          FILE: ${{ steps.m.outputs.file }}
+          COMMIT: ${{ steps.m.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # Один передвипуск beta-latest: прежній — разом з тегом, новий — на цей коміт.
+          if gh release view beta-latest > /dev/null 2>&1; then gh release delete beta-latest --cleanup-tag --yes; fi
+          git push --delete origin beta-latest 2> /dev/null || true
+          gh release create beta-latest "$FILE" kyros.json --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Kyros $VER" --notes "Kyros $VER (test version, source commit $COMMIT)"
