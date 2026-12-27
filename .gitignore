@@ -3,6 +3,8 @@
 *
 !.gitignore
 !README.md
+!LICENSE.md
+!NOTICE
 !kyros.json
 !Kyros-*.kyros
 !.github/
