@@ -1,8 +1,8 @@
 {
  "device": "Kyros",
- "version": "0.6.1-beta",
- "file": "Kyros-0.6.1-beta.kyros",
+ "version": "0.6.2-beta",
+ "file": "Kyros-0.6.2-beta.kyros",
  "size": 1380864,
- "sha256": "57344efa554bdc3195b5dafdef5d27cc9bd964ab70c96072f30aa2223adac576",
- "commit": "6bae980"
+ "sha256": "713ce18ca093994236fda9ecd83ca278d040050b82e78ae891d6f11bd01f4458",
+ "commit": "0c8da8c"
 }
