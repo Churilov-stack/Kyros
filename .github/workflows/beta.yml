@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
-          # Первый push ветки (README.md и этот файл) — беты ещё нет: выпуск не трогать.
+          # Перший push гілки (README.md і цей файл) — бети ще немає: передвипуск не чіпати.
           if [[ ! -f kyros.json ]]; then echo "::notice::no kyros.json yet, nothing to publish"; exit 0; fi
           dev=$(jq -r .device kyros.json); ver=$(jq -r .version kyros.json); file=$(jq -r .file kyros.json)
           size=$(jq -r .size kyros.json); sha=$(jq -r .sha256 kyros.json); commit=$(jq -r '.commit // "-"' kyros.json)
