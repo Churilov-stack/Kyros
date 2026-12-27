@@ -8,3 +8,5 @@
 !.github/
 !.github/workflows/
 !.github/workflows/release.yml
+!.github/readme/
+!.github/readme/kyros.svg
