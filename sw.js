@@ -1,5 +1,5 @@
 // Інструкція працює без інтернету. Є мережа – береться свіжа сторінка з сайту, немає (або 3 с без відповіді) – збережена.
-const C = 'kyros-guide-ee39ffcb8a3c', FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-mask.png", "icon-apple.png"];
+const C = 'kyros-guide-be52909135a5', FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-mask.png", "icon-apple.png"];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(C);
   await c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})));
